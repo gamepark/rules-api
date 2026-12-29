@@ -155,6 +155,46 @@ function teamModulus(teamCount: number, size?: number): number {
   return teamCount * (size ?? 1)
 }
 
+/* --------------------------------------------------------------- game speed */
+
+/** False if the whole game needs the players to play at the same time (see {@link OptionsSpecV2.realTimeOnly}). */
+export function isTurnBasedCompatible(spec: OptionsSpecV2): boolean {
+  return !spec.realTimeOnly
+}
+
+/** True if some options or values are withheld from turn-based games (see {@link OptionValueSpec.realTimeOnly}). */
+export function hasRealTimeOnlyOptions(spec: OptionsSpecV2): boolean {
+  return listOptions(spec).some(({ option }) => option.realTimeOnly || optionValueSpecs(option).some((value) => value.realTimeOnly))
+}
+
+/**
+ * The declaration as it applies to a turn-based game: the options and values that need the players to play at the same time are
+ * taken out. Every other operation of this module then works on the result as on any declaration.
+ *
+ * An option taken out is absent from the resolved options, so the game must read its absence as the turn-based behavior, and
+ * the requirements naming it never hold. A boolean option with its real-time side taken out keeps the other side only, which is
+ * the clearest way for a game to receive it: `chronometer: { kind: 'boolean', values: [false, { value: true, realTimeOnly: true }] }`.
+ * When every value of an option is taken out, no combination is left: the game cannot be played turn-based with that option.
+ *
+ * @returns undefined if the whole game cannot be played turn-based (see {@link isTurnBasedCompatible})
+ */
+export function turnBasedOptionsSpec(spec: OptionsSpecV2): OptionsSpecV2 | undefined {
+  if (!isTurnBasedCompatible(spec)) return undefined
+  if (!hasRealTimeOnlyOptions(spec)) return spec
+  const options: { [key: string]: OptionSpecV2 } = {}
+  for (const { key, option } of listOptions(spec)) {
+    if (option.realTimeOnly) continue
+    if (!optionValueSpecs(option).some((value) => value.realTimeOnly)) {
+      options[key] = option
+    } else if (option.kind === 'boolean') {
+      options[key] = { ...option, values: optionValueSpecs(option).filter((value) => !value.realTimeOnly) }
+    } else {
+      options[key] = { ...option, values: option.values.filter((value) => !valueSpecOf(value).realTimeOnly) }
+    }
+  }
+  return { ...spec, options }
+}
+
 /* ---------------------------------------------------------------- ordering */
 
 /**

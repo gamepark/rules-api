@@ -1,3 +1,4 @@
+import { ChronometerMove } from './chronometer'
 import { RuleMove } from './rules'
 import { CustomMove } from './CustomMove'
 import { ItemMove, ItemMoveRandomized, ItemMoveView } from './items'
@@ -10,6 +11,7 @@ export type MaterialMove<Player extends number = number, MaterialType extends nu
   ItemMove<Player, MaterialType, LocationType>
   | RuleMove<Player, RuleId>
   | CustomMove
+  | ChronometerMove
   | LocalMove<Player, MaterialType, LocationType, number, View>
 
 /**
@@ -19,6 +21,7 @@ export type MaterialMoveRandomized<Player extends number = number, MaterialType 
   | ItemMoveRandomized<Player, MaterialType, LocationType>
   | RuleMove<Player, RuleId>
   | CustomMove
+  | ChronometerMove
   | LocalMove<Player, MaterialType, LocationType, number, View>
 
 /**
@@ -28,4 +31,5 @@ export type MaterialMoveView<Player extends number = number, MaterialType extend
   | ItemMoveView<Player, MaterialType, LocationType>
   | RuleMove<Player, RuleId>
   | CustomMove
+  | ChronometerMove
   | LocalMove<Player, MaterialType, LocationType, number, View>

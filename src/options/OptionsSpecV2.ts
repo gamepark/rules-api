@@ -38,6 +38,11 @@ export type OptionValueSpec = {
   playerCount?: OptionsRange
   /** Other options that must all hold one of the given values for this to exist. */
   requires?: OptionRequirement[]
+  /**
+   * The value needs the players to play at the same time, for example because the game runs a chronometer (see {@link Chronometer}).
+   * The platform withholds it from turn-based games (see {@link turnBasedOptionsSpec}).
+   */
+  realTimeOnly?: boolean
 }
 
 /** A bare value is sugar for `{ value }` with every default. */
@@ -47,6 +52,8 @@ export type BooleanOptionSpec = {
   kind: 'boolean'
   playerCount?: OptionsRange
   requires?: OptionRequirement[]
+  /** The option only exists when the players play at the same time: see {@link OptionValueSpec.realTimeOnly}. */
+  realTimeOnly?: boolean
   /** Defaults to `[false, true]`. Declared only to constrain a side. */
   values?: OptionValueDeclaration[]
 }
@@ -55,6 +62,8 @@ export type EnumOptionSpec = {
   kind: 'enum'
   playerCount?: OptionsRange
   requires?: OptionRequirement[]
+  /** The option only exists when the players play at the same time: see {@link OptionValueSpec.realTimeOnly}. */
+  realTimeOnly?: boolean
   values: OptionValueDeclaration[]
 }
 
@@ -62,6 +71,8 @@ export type EnumSetOptionSpec = {
   kind: 'enum-set'
   playerCount?: OptionsRange
   requires?: OptionRequirement[]
+  /** The option only exists when the players play at the same time: see {@link OptionValueSpec.realTimeOnly}. */
+  realTimeOnly?: boolean
   values: OptionValueDeclaration[]
   /** How many values are picked. A number is sugar for `{ min: n, max: n }`. */
   size: number | OptionsRange
@@ -122,6 +133,11 @@ export type OptionsSpecV2 = {
   teams?: TeamsSpec
   options?: { [key: string]: OptionSpecV2 }
   rules?: OptionsCrossRule[]
+  /**
+   * The whole game needs the players to play at the same time, for example because it always runs a chronometer (see {@link Chronometer}):
+   * the platform never offers it in turn-based games. When only some options or values do, declare them `realTimeOnly` instead.
+   */
+  realTimeOnly?: boolean
 }
 
 /** Stable address of a value, shared with the platform's option policy and the game's presentation document. */

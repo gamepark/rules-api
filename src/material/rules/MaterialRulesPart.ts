@@ -2,7 +2,7 @@ import { PlayMoveContext, Rules } from '../../Rules'
 import { Material } from '../items'
 import { MaterialGame } from '../MaterialGame'
 import { GameMemory, PlayerMemory } from '../memory'
-import { CustomMove, ItemMove, MaterialMove, MaterialMoveBuilder, RuleMove } from '../moves'
+import { CustomMove, ItemMove, MaterialMove, MaterialMoveBuilder, RuleMove, TimeUp } from '../moves'
 import { RuleStep } from './RuleStep'
 
 /**
@@ -75,6 +75,17 @@ export abstract class MaterialRulesPart<Player extends number = number, Material
   }
 
   /**
+   * This function is called when the time of a chronometer is up (see {@link StartChronometer}), if this rules step is the current one.
+   * The platform plays the {@link TimeUp} move with no player: the context has no player.
+   * @param _move The move, with the id of the chronometer when several can run at once
+   * @param _context Context of execution
+   * @returns {MaterialMove[]} Any consequences that should automatically be played after the move
+   */
+  onTimeUp(_move: TimeUp, _context?: PlayMoveContext): MaterialMove<Player, MaterialType, LocationType, RuleId, View>[] {
+    return []
+  }
+
+  /**
    * @deprecated replace this.rules().[the function] with: this.[the function]
    */
   rules(): typeof MaterialMoveBuilder {
@@ -86,6 +97,12 @@ export abstract class MaterialRulesPart<Player extends number = number, Material
   startRule = MaterialMoveBuilder.startRule
   customMove = MaterialMoveBuilder.customMove
   endGame = MaterialMoveBuilder.endGame
+  startChronometer = MaterialMoveBuilder.startChronometer
+  updateChronometer = MaterialMoveBuilder.updateChronometer
+  addChronometerTime = MaterialMoveBuilder.addChronometerTime
+  pauseChronometer = MaterialMoveBuilder.pauseChronometer
+  resumeChronometer = MaterialMoveBuilder.resumeChronometer
+  stopChronometer = MaterialMoveBuilder.stopChronometer
 
   /**
    * Utility function to access the memory tool for the game or on player.

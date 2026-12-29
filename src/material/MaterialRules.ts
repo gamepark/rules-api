@@ -1,5 +1,6 @@
 import { difference, randomInt, shuffle, union } from 'es-toolkit'
 import { Action } from '../Action'
+import { Chronometer, ChronometerEvent, ChronometerState } from '../Chronometer'
 import { RandomMove } from '../RandomMove'
 import { PlayMoveContext, Rules } from '../Rules'
 import { hasTimeLimit, TimeLimit } from '../TimeLimit'
@@ -11,10 +12,13 @@ import { LocationStrategy } from './location'
 import { MaterialGame } from './MaterialGame'
 import { GameMemory, PlayerMemory } from './memory'
 import {
+  ChronometerMove,
+  ChronometerMoveType,
   CustomMove,
   DisplayHelp,
   HelpDisplay,
   HelpHistory,
+  isChronometerMove,
   isEndGame,
   isEndPlayerTurn,
   isRoll,
@@ -22,6 +26,7 @@ import {
   isShuffle,
   isStartPlayerTurn,
   isStartSimultaneousRule,
+  isTimeUp,
   ItemMove,
   ItemMoveRandomized,
   ItemMoveType,
@@ -55,6 +60,7 @@ export abstract class MaterialRules<Player extends number = number, MaterialType
     Undo<MaterialGame<Player, MaterialType, LocationType, RuleId, View>, MaterialMove<Player, MaterialType, LocationType, RuleId, View>, Player>,
     UnpredictableMoves<MaterialMove<Player, MaterialType, LocationType, RuleId, View>>,
     SequentialMoves<MaterialMove<Player, MaterialType, LocationType, RuleId, View>>,
+    Chronometer<MaterialGame<Player, MaterialType, LocationType, RuleId, View>, MaterialMove<Player, MaterialType, LocationType, RuleId, View>, Player>,
     TimeLimit<MaterialGame<Player, MaterialType, LocationType, RuleId, View>, MaterialMove<Player, MaterialType, LocationType, RuleId, View>, Player> {
 
   /**
@@ -267,6 +273,9 @@ export abstract class MaterialRules<Player extends number = number, MaterialType
       case MoveKind.CustomMove:
         consequences.push(...this.onCustomMove(move, context))
         break
+      case MoveKind.ChronometerMove:
+        consequences.push(...this.onPlayChronometerMove(move, context))
+        break
       case MoveKind.LocalMove:
         switch (move.type) {
           case LocalMoveType.DisplayHelp:
@@ -371,6 +380,66 @@ export abstract class MaterialRules<Player extends number = number, MaterialType
     return consequences
   }
 
+  private onPlayChronometerMove(move: ChronometerMove, context?: PlayMoveContext): MaterialMove<Player, MaterialType, LocationType, RuleId, View>[] {
+    const chronometer = this.getChronometer(move.id)
+    switch (move.type) {
+      case ChronometerMoveType.Start:
+        this.setChronometer(move.id, { duration: move.duration })
+        return []
+      case ChronometerMoveType.Update:
+        if (!chronometer) throw new Error(this.missingChronometer('change the time of', move.id))
+        return []
+      case ChronometerMoveType.Pause:
+        if (!chronometer) throw new Error(this.missingChronometer('pause', move.id))
+        if (chronometer.paused) {
+          console.warn(`${this.constructor.name}: chronometer ${move.id ?? ''} is already paused, this move is useless`)
+        } else {
+          this.setChronometer(move.id, { ...chronometer, paused: true })
+        }
+        return []
+      case ChronometerMoveType.Resume:
+        if (!chronometer) throw new Error(this.missingChronometer('resume', move.id))
+        if (!chronometer.paused) {
+          console.warn(`${this.constructor.name}: chronometer ${move.id ?? ''} is not paused, this move is useless`)
+        } else {
+          this.setChronometer(move.id, { duration: chronometer.duration })
+        }
+        return []
+      case ChronometerMoveType.Stop:
+        if (!chronometer) {
+          console.warn(`${this.constructor.name}: chronometer ${move.id ?? ''} does not exist, this move is useless`)
+        } else {
+          this.removeChronometer(move.id)
+        }
+        return []
+      case ChronometerMoveType.TimeUp:
+        if (!chronometer || chronometer.paused) {
+          console.warn(`${this.constructor.name}: the time is up while chronometer ${move.id ?? ''} is not running`)
+          return []
+        }
+        this.removeChronometer(move.id)
+        return this.rulesStep?.onTimeUp(move, context) ?? []
+    }
+  }
+
+  private missingChronometer(action: string, id?: number) {
+    return `${this.constructor.name}: you are trying to ${action} chronometer ${id ?? ''} that does not exist`
+  }
+
+  private setChronometer(id: number | undefined, chronometer: Omit<ChronometerState, 'id'>) {
+    const others = this.game.chronometers?.filter(chronometer => chronometer.id !== id) ?? []
+    this.game.chronometers = [...others, id === undefined ? chronometer : { id, ...chronometer }]
+  }
+
+  private removeChronometer(id?: number) {
+    const chronometers = this.game.chronometers?.filter(chronometer => chronometer.id !== id) ?? []
+    if (chronometers.length) {
+      this.game.chronometers = chronometers
+    } else {
+      delete this.game.chronometers
+    }
+  }
+
   private changeRule(move: RuleMove<Player, RuleId>, context?: PlayMoveContext): MaterialMove<Player, MaterialType, LocationType, RuleId, View>[] {
     this.rulesStep?.onRuleEnd(move, context)
     const rule = this.game.rule
@@ -427,7 +496,7 @@ export abstract class MaterialRules<Player extends number = number, MaterialType
 
   private consecutiveActionBlocksUndo(action: Action<MaterialMove<Player, MaterialType, LocationType, RuleId, View>, Player>,
                                       consecutiveAction: Action<MaterialMove<Player, MaterialType, LocationType, RuleId, View>, Player>): boolean {
-    if (this.actionActivatesPlayer(consecutiveAction)) {
+    if (this.actionActivatesPlayer(consecutiveAction) || this.actionMovesChronometer(consecutiveAction)) {
       return true
     }
     if (consecutiveAction.playerId === action.playerId) {
@@ -460,6 +529,14 @@ export abstract class MaterialRules<Player extends number = number, MaterialType
     return consequences.some(c => c.kind === MoveKind.RulesMove && !isEndPlayerTurn(c))
   }
 
+  /**
+   * The chronometers are counted by the platform: undoing a move about a chronometer would give the players time back, or
+   * bring back a chronometer which time is lost.
+   */
+  private actionMovesChronometer(action: Action<MaterialMove<Player, MaterialType, LocationType, RuleId, View>, Player>): boolean {
+    return isChronometerMove(action.move) || action.consequences.some(isChronometerMove)
+  }
+
   private actionActivatesPlayer(action: Action<MaterialMove<Player, MaterialType, LocationType, RuleId, View>, Player>): boolean {
     for (let i = action.consequences.length - 1; i >= 0; i--) {
       if (this.moveActivatesPlayer(action.consequences[i])) {
@@ -472,14 +549,15 @@ export abstract class MaterialRules<Player extends number = number, MaterialType
   /**
    * @protected
    * If a moves blocks the undo, any action with this move cannot be undone.
-   * By default, a move block the undo if it activates a player or exposes new information (roll result, hidden information revealed...)
+   * By default, a move block the undo if it activates a player, exposes new information (roll result, hidden information revealed...),
+   * or is about the chronometer (see {@link Chronometer})
    *
    * @param move The move to consider
    * @param player The player that triggered the move
    * @returns true if the move blocks the undo
    */
   protected moveBlocksUndo(move: MaterialMove<Player, MaterialType, LocationType, RuleId, View>, player?: Player): boolean {
-    return this.moveActivatesPlayer(move, player) || isRoll(move)
+    return this.moveActivatesPlayer(move, player) || isRoll(move) || isChronometerMove(move)
   }
 
   private moveActivatesPlayer(move: MaterialMove<Player, MaterialType, LocationType, RuleId>, player?: Player): boolean {
@@ -547,6 +625,7 @@ export abstract class MaterialRules<Player extends number = number, MaterialType
    * @returns true if the move outcome cannot be predicted on client side
    */
   isUnpredictableMove(move: MaterialMove<Player, MaterialType, LocationType, RuleId>, _player: Player): boolean {
+    if (isTimeUp(move)) return true
     if (this.game.rule?.interleaving && move.kind === MoveKind.RulesMove && move.type !== RuleMoveType.EndPlayerTurn) return true
     return isRoll(move)
   }
@@ -561,6 +640,67 @@ export abstract class MaterialRules<Player extends number = number, MaterialType
    */
   isSequentialMove(move: MaterialMove<Player, MaterialType, LocationType, RuleId, View>): boolean {
     return move.kind === MoveKind.RulesMove && move.type !== RuleMoveType.EndPlayerTurn
+  }
+
+  /**
+   * See {@link Chronometer.getChronometers}
+   * @returns the chronometers, running or paused
+   */
+  getChronometers(): ChronometerState[] {
+    return this.game.chronometers ?? []
+  }
+
+  /**
+   * @param id Identifies the chronometer, when several can run at once
+   * @returns the chronometer, if it exists
+   */
+  getChronometer(id?: number): ChronometerState | undefined {
+    return this.game.chronometers?.find(chronometer => chronometer.id === id)
+  }
+
+  /**
+   * See {@link Chronometer.getChronometerEvents}
+   * @param moves A move and its consequences
+   * @returns what the chronometer moves among them do
+   */
+  getChronometerEvents(moves: MaterialMove<Player, MaterialType, LocationType, RuleId, View>[]): ChronometerEvent[] {
+    const events: ChronometerEvent[] = []
+    for (const move of moves) {
+      if (!isChronometerMove(move)) continue
+      const id = move.id === undefined ? {} : { id: move.id }
+      switch (move.type) {
+        case ChronometerMoveType.Start:
+          events.push({ type: 'start', ...id, duration: move.duration })
+          break
+        case ChronometerMoveType.Update:
+          events.push({
+            type: 'update', ...id, ...(move.multiply !== undefined && { multiply: move.multiply }), ...(move.add !== undefined && { add: move.add })
+          })
+          break
+        case ChronometerMoveType.Pause:
+          events.push({ type: 'pause', ...id })
+          break
+        case ChronometerMoveType.Resume:
+          events.push({ type: 'resume', ...id })
+          break
+        case ChronometerMoveType.Stop:
+          events.push({ type: 'stop', ...id })
+          break
+        case ChronometerMoveType.TimeUp:
+          events.push({ type: 'timeUp', ...id })
+          break
+      }
+    }
+    return events
+  }
+
+  /**
+   * See {@link Chronometer.getTimeUpMove}
+   * @param id Identifies the chronometer which time is up
+   * @returns a {@link TimeUp} move
+   */
+  getTimeUpMove(id?: number): MaterialMove<Player, MaterialType, LocationType, RuleId, View> {
+    return MaterialMoveBuilder.timeUp(id)
   }
 
   /**

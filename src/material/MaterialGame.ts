@@ -1,3 +1,4 @@
+import { ChronometerState } from '../Chronometer'
 import { MaterialItem } from './items'
 import { DisplayedItem, HelpDisplay } from './moves'
 import { RuleStep } from './rules'
@@ -11,6 +12,7 @@ import { TutorialState } from './tutorial'
  * @property items All the {@link MaterialItem}s in the game. An item is identified by its type and its index in the array: items[type][index]
  * @property rule The current step in the rules. See {@link MaterialRules.rules} and {@link RuleStep}
  * @property memory A key-value record of free values when some state do not fit in items or rule properties. See {@link GameMemory} and {@link PlayerMemory}.
+ * @property chronometers The chronometers running, see {@link StartChronometer}. Only their duration: the platform records when the time is up.
  * @property options The options the game was set up with (see {@link MaterialGameSetup.setup}). Absent in games created before it was recorded.
  * @property helpDisplay Current help dialog opened on the client side
  * @property helpHistory Help dialogs displayed before the current one, the last one is the help to go back to (see HelpHistory)
@@ -30,6 +32,7 @@ export type MaterialGame<Player extends number = number,
   items: Partial<Record<MaterialType, MaterialItem<Player, LocationType>[]>>
   rule?: RuleStep<Player, RuleId>
   memory: Record<keyof any, any>
+  chronometers?: ChronometerState[]
   options?: any
   helpDisplay?: HelpDisplay<Player, MaterialType, LocationType>
   helpHistory?: HelpDisplay<Player, MaterialType, LocationType>[]

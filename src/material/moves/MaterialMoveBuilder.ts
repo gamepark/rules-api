@@ -13,6 +13,16 @@ import {
   StartRule,
   StartSimultaneousRule
 } from './index'
+import {
+  ChronometerMove,
+  ChronometerMoveType,
+  PauseChronometer,
+  ResumeChronometer,
+  StartChronometer,
+  StopChronometer,
+  TimeUp,
+  UpdateChronometer
+} from './chronometer'
 
 /**
  * Common namespaces for all the helper function that creates the different types of {@link MaterialMove} objects.
@@ -58,6 +68,61 @@ export namespace MaterialMoveBuilder {
    * Creates a {@link EndGame} object
    */
   export const endGame = (): EndGame => ({ kind: MoveKind.RulesMove, type: RuleMoveType.EndGame })
+
+  /**
+   * Creates a {@link StartChronometer} object
+   * @param duration Number of seconds before the time is up
+   * @param id Identifies the chronometer when several can run at once
+   */
+  export const startChronometer = (duration: number, id?: number): StartChronometer =>
+    chronometerMove({ kind: MoveKind.ChronometerMove, type: ChronometerMoveType.Start, duration }, id)
+
+  /**
+   * Creates a {@link UpdateChronometer} object: the time left becomes time left × multiply + add
+   * @param update The factor applied to the time left (default 1), then the seconds added (default 0)
+   * @param id Identifies the chronometer when several can run at once
+   */
+  export const updateChronometer = (update: { multiply?: number, add?: number }, id?: number): UpdateChronometer =>
+    chronometerMove({ kind: MoveKind.ChronometerMove, type: ChronometerMoveType.Update, ...update }, id)
+
+  /**
+   * Creates a {@link UpdateChronometer} object that adds time to a chronometer, or removes time with a negative number
+   * @param seconds Number of seconds to add
+   * @param id Identifies the chronometer when several can run at once
+   */
+  export const addChronometerTime = (seconds: number, id?: number): UpdateChronometer => updateChronometer({ add: seconds }, id)
+
+  /**
+   * Creates a {@link PauseChronometer} object
+   * @param id Identifies the chronometer when several can run at once
+   */
+  export const pauseChronometer = (id?: number): PauseChronometer =>
+    chronometerMove({ kind: MoveKind.ChronometerMove, type: ChronometerMoveType.Pause }, id)
+
+  /**
+   * Creates a {@link ResumeChronometer} object
+   * @param id Identifies the chronometer when several can run at once
+   */
+  export const resumeChronometer = (id?: number): ResumeChronometer =>
+    chronometerMove({ kind: MoveKind.ChronometerMove, type: ChronometerMoveType.Resume }, id)
+
+  /**
+   * Creates a {@link StopChronometer} object
+   * @param id Identifies the chronometer when several can run at once
+   */
+  export const stopChronometer = (id?: number): StopChronometer =>
+    chronometerMove({ kind: MoveKind.ChronometerMove, type: ChronometerMoveType.Stop }, id)
+
+  /**
+   * Creates a {@link TimeUp} object. Only the platform plays it, once the time of the chronometer is over.
+   * @param id Identifies the chronometer which time is up, when several can run at once
+   */
+  export const timeUp = (id?: number): TimeUp => chronometerMove({ kind: MoveKind.ChronometerMove, type: ChronometerMoveType.TimeUp }, id)
+
+  function chronometerMove<Move extends ChronometerMove>(move: Move, id?: number): Move {
+    if (id !== undefined) move.id = id
+    return move
+  }
 
   /**
    * Creates a {@link DisplayHelp} object
