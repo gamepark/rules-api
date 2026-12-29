@@ -28,12 +28,12 @@
     "access": "public"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.1",
-    "es-toolkit": "^1.53.2",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.8",
-    "vitest": "5.1.1"
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "es-toolkit": "^1.54.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "es-toolkit": "^1.46.0"
