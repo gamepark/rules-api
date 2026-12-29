@@ -157,7 +157,12 @@ function teamModulus(teamCount: number, size?: number): number {
 
 /* --------------------------------------------------------------- game speed */
 
-/** True if the declaration withholds something from turn-based games (see {@link OptionValueSpec.realTimeOnly}). */
+/** False if the whole game needs the players to play at the same time (see {@link OptionsSpecV2.realTimeOnly}). */
+export function isTurnBasedCompatible(spec: OptionsSpecV2): boolean {
+  return !spec.realTimeOnly
+}
+
+/** True if some options or values are withheld from turn-based games (see {@link OptionValueSpec.realTimeOnly}). */
 export function hasRealTimeOnlyOptions(spec: OptionsSpecV2): boolean {
   return listOptions(spec).some(({ option }) => option.realTimeOnly || optionValueSpecs(option).some((value) => value.realTimeOnly))
 }
@@ -170,8 +175,11 @@ export function hasRealTimeOnlyOptions(spec: OptionsSpecV2): boolean {
  * the requirements naming it never hold. A boolean option with its real-time side taken out keeps the other side only, which is
  * the clearest way for a game to receive it: `chronometer: { kind: 'boolean', values: [false, { value: true, realTimeOnly: true }] }`.
  * When every value of an option is taken out, no combination is left: the game cannot be played turn-based with that option.
+ *
+ * @returns undefined if the whole game cannot be played turn-based (see {@link isTurnBasedCompatible})
  */
-export function turnBasedOptionsSpec(spec: OptionsSpecV2): OptionsSpecV2 {
+export function turnBasedOptionsSpec(spec: OptionsSpecV2): OptionsSpecV2 | undefined {
+  if (!isTurnBasedCompatible(spec)) return undefined
   if (!hasRealTimeOnlyOptions(spec)) return spec
   const options: { [key: string]: OptionSpecV2 } = {}
   for (const { key, option } of listOptions(spec)) {

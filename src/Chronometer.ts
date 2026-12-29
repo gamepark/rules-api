@@ -48,8 +48,8 @@ export type ChronometerDeadline =
  * {@link getChronometerEvents});
  * - once the time of a chronometer is up, plays {@link getTimeUpMove} before any other move, so that no move is accepted after the time is
  * up (see {@link expiredChronometers});
- * - only offers the options of the game that need the players to play at the same time in real time games (see
- * {@link OptionValueSpec.realTimeOnly}).
+ * - only offers the game, or those of its options, that need the players to play at the same time in real time games (see
+ * {@link OptionsSpecV2.realTimeOnly} and {@link OptionValueSpec.realTimeOnly}).
  *
  * See {@link MaterialRules}, which implements it with the {@link ChronometerMove}s.
  */

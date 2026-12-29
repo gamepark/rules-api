@@ -6,6 +6,7 @@ import {
   createGameOptions,
   hasIdentities,
   hasRealTimeOnlyOptions,
+  isTurnBasedCompatible,
   isOptionAvailable,
   legalPlayerCounts,
   optionOrder,
@@ -566,7 +567,7 @@ describe('turn-based games', () => {
 
   test('the real-time only values and options are taken out', () => {
     expect(hasRealTimeOnlyOptions(skyTeam)).toBe(true)
-    const turnBased = turnBasedOptionsSpec(skyTeam)
+    const turnBased = turnBasedOptionsSpec(skyTeam)!
     expect(availableValues(turnBased.options!.scenario, 2, {})).toEqual([1, 2])
     expect(availableValues(turnBased.options!.chronometer, 2, {})).toEqual([false])
     expect(turnBased.options!.blitz).toBeUndefined()
@@ -580,7 +581,7 @@ describe('turn-based games', () => {
   })
 
   test('a turn-based game never resolves a real-time only value', () => {
-    const turnBased = turnBasedOptionsSpec(skyTeam)
+    const turnBased = turnBasedOptionsSpec(skyTeam)!
     for (const { options, issues } of resolveMany(turnBased, {}, 2)) {
       expect(issues).toEqual([])
       expect(options.chronometer).toBe(false)
@@ -590,8 +591,20 @@ describe('turn-based games', () => {
   })
 
   test('a turn-based game refuses a real-time only value', () => {
-    const { issues } = resolveOptions(turnBasedOptionsSpec(skyTeam), { chronometer: true }, 2)
+    const { issues } = resolveOptions(turnBasedOptionsSpec(skyTeam)!, { chronometer: true }, 2)
     expect(issues.length).toBeGreaterThan(0)
+  })
+
+  test('a game that always needs the players at the same time cannot be played turn-based', () => {
+    const realTime = spec({ realTimeOnly: true, options: { expansion: { kind: 'boolean' } } })
+    expect(isTurnBasedCompatible(realTime)).toBe(false)
+    expect(turnBasedOptionsSpec(realTime)).toBeUndefined()
+    expect(isTurnBasedCompatible(skyTeam)).toBe(true)
+  })
+
+  test('a game that always needs the players at the same time resolves as usual in real time', () => {
+    const realTime = spec({ realTimeOnly: true, options: { expansion: { kind: 'boolean' } } })
+    expect(resolveOptions(realTime, { expansion: true }, 2)).toEqual({ options: { expansion: true }, issues: [] })
   })
 
   test('a real-time game keeps every value', () => {

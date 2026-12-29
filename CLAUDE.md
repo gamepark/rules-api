@@ -179,7 +179,7 @@ The framework uses delegation extensively to split complex rules into manageable
 - Once the time is up, the platform plays `TimeUp` (with the id) with no player; the current rule part handles it in `onTimeUp(move)`. `TimeUp` is never a legal move
 - The platform computes the time with `nextChronometerDeadlines`, `chronometerTimeLeft` and `expiredChronometers`, shared with local play
 - Chronometer moves block the undo
-- Option values that need a chronometer are declared `realTimeOnly`; `turnBasedOptionsSpec(spec)` takes them out for turn-based games
+- Option values that need a chronometer are declared `realTimeOnly`; `turnBasedOptionsSpec(spec)` takes them out for turn-based games. A game that always needs one declares `realTimeOnly: true` at the root of its options spec: `isTurnBasedCompatible(spec)` is false and `turnBasedOptionsSpec(spec)` returns undefined
 
 ## Undo System
 

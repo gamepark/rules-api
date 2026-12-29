@@ -133,6 +133,11 @@ export type OptionsSpecV2 = {
   teams?: TeamsSpec
   options?: { [key: string]: OptionSpecV2 }
   rules?: OptionsCrossRule[]
+  /**
+   * The whole game needs the players to play at the same time, for example because it always runs a chronometer (see {@link Chronometer}):
+   * the platform never offers it in turn-based games. When only some options or values do, declare them `realTimeOnly` instead.
+   */
+  realTimeOnly?: boolean
 }
 
 /** Stable address of a value, shared with the platform's option policy and the game's presentation document. */
