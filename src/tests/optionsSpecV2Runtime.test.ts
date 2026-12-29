@@ -5,6 +5,7 @@ import {
   availableValues,
   createGameOptions,
   hasIdentities,
+  hasRealTimeOnlyOptions,
   isOptionAvailable,
   legalPlayerCounts,
   optionOrder,
@@ -13,6 +14,7 @@ import {
   optionValueSpecs,
   PlayerOptions,
   resolveOptions,
+  turnBasedOptionsSpec,
   validateOptions
 } from '../options'
 import { describe, expect, test } from 'vitest'
@@ -541,5 +543,60 @@ describe('teams', () => {
 
   test('a game with no teams has none to assign', () => {
     expect(assignTeams(spec({}), [null, null], 2)).toEqual({ teams: [], issues: [] })
+  })
+})
+
+describe('turn-based games', () => {
+  // Sky Team: some scenarios run a chronometer, which needs the players to play at the same time
+  const skyTeam = spec({
+    players: { min: 2, max: 2 },
+    options: {
+      scenario: { kind: 'enum', values: [1, 2, { value: 3, realTimeOnly: true }] },
+      chronometer: { kind: 'boolean', values: [false, { value: true, realTimeOnly: true }] },
+      blitz: { kind: 'boolean', realTimeOnly: true },
+      blitzLength: { kind: 'enum', values: [30, 60], requires: [{ option: 'blitz', values: [true] }] }
+    }
+  })
+
+  test('a declaration with nothing real-time only applies as it is', () => {
+    const plain = spec({ options: { expansion: { kind: 'boolean' } } })
+    expect(hasRealTimeOnlyOptions(plain)).toBe(false)
+    expect(turnBasedOptionsSpec(plain)).toBe(plain)
+  })
+
+  test('the real-time only values and options are taken out', () => {
+    expect(hasRealTimeOnlyOptions(skyTeam)).toBe(true)
+    const turnBased = turnBasedOptionsSpec(skyTeam)
+    expect(availableValues(turnBased.options!.scenario, 2, {})).toEqual([1, 2])
+    expect(availableValues(turnBased.options!.chronometer, 2, {})).toEqual([false])
+    expect(turnBased.options!.blitz).toBeUndefined()
+    expect(isOptionAvailable(turnBased.options!.blitzLength, 2, {})).toBe(false)
+  })
+
+  test('the declaration itself is left untouched', () => {
+    turnBasedOptionsSpec(skyTeam)
+    expect(availableValues(skyTeam.options!.scenario, 2, {})).toEqual([1, 2, 3])
+    expect(skyTeam.options!.blitz).toBeDefined()
+  })
+
+  test('a turn-based game never resolves a real-time only value', () => {
+    const turnBased = turnBasedOptionsSpec(skyTeam)
+    for (const { options, issues } of resolveMany(turnBased, {}, 2)) {
+      expect(issues).toEqual([])
+      expect(options.chronometer).toBe(false)
+      expect(options.scenario).not.toBe(3)
+      expect(options.blitz).toBeUndefined()
+    }
+  })
+
+  test('a turn-based game refuses a real-time only value', () => {
+    const { issues } = resolveOptions(turnBasedOptionsSpec(skyTeam), { chronometer: true }, 2)
+    expect(issues.length).toBeGreaterThan(0)
+  })
+
+  test('a real-time game keeps every value', () => {
+    const { options, issues } = resolveOptions(skyTeam, { scenario: 3, chronometer: true, blitz: true }, 2)
+    expect(issues).toEqual([])
+    expect(options).toMatchObject({ scenario: 3, chronometer: true, blitz: true })
   })
 })

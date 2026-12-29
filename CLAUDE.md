@@ -169,6 +169,18 @@ The framework uses delegation extensively to split complex rules into manageable
 - `isUnpredictableMove(move, player)` - Client shouldn't predict outcome
 - Roll moves default to 6-sided dice (0-5), override `roll()` for custom dice
 
+## Chronometer
+
+- Real-time limits (e.g. Sky Team's 60-second rounds) use their own move kind, `MoveKind.ChronometerMove` (`src/material/moves/chronometer/`)
+- In a rule part: `this.startChronometer(seconds, id?)`, `this.updateChronometer({ multiply?, add? }, id?)`, `this.addChronometerTime(seconds, id?)`, `this.pauseChronometer(id?)`, `this.resumeChronometer(id?)`, `this.stopChronometer(id?)`. The optional `id` tells apart several chronometers running at once
+- Update: time left × multiply + add, never below 0 (turning a 3-minute hourglass over is `{ multiply: -1, add: 180 }`)
+- Updating, pausing or resuming a chronometer that does not exist throws an error; a useless move (pause a paused chronometer, resume a running one, stop a missing one) logs a warning
+- The state only keeps `game.chronometers = [{ id?, duration, paused? }]`: rules never know a date nor the time left, the platform does
+- Once the time is up, the platform plays `TimeUp` (with the id) with no player; the current rule part handles it in `onTimeUp(move)`. `TimeUp` is never a legal move
+- The platform computes the time with `nextChronometerDeadlines`, `chronometerTimeLeft` and `expiredChronometers`, shared with local play
+- Chronometer moves block the undo
+- Option values that need a chronometer are declared `realTimeOnly`; `turnBasedOptionsSpec(spec)` takes them out for turn-based games
+
 ## Undo System
 
 - `canUndo(action, consecutiveActions)` - Determine if action can be undone
