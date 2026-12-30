@@ -10,6 +10,7 @@ import {
   isCreateItemsAtOnce,
   isMoveItem,
   isMoveItemsAtOnce,
+  isRollItemsAtOnce,
   isShuffle,
   ItemMoveType,
   MaterialMove,
@@ -18,6 +19,7 @@ import {
   MoveItem,
   MoveItemsAtOnce,
   MoveKind,
+  RollItemsAtOnce,
   Shuffle,
   ShuffleRandomized
 } from './moves'
@@ -168,6 +170,8 @@ export abstract class HiddenMaterialRules<P extends number = number, M extends n
           return this.getMoveItemView(move, player)
         case ItemMoveType.MoveAtOnce:
           return this.getMoveAtOnceView(move, player)
+        case ItemMoveType.RollAtOnce:
+          return this.getRollAtOnceView(move, player)
         case ItemMoveType.Create:
           return { ...move, item: this.hideItem(move.itemType, move.item, player) }
         case ItemMoveType.CreateAtOnce:
@@ -204,6 +208,17 @@ export abstract class HiddenMaterialRules<P extends number = number, M extends n
     }
 
     return moveView
+  }
+
+  /** The result of each die is only sent to the players who can see the rotation of the item at its new location */
+  private getRollAtOnceView(move: RollItemsAtOnce<P, M, L>, player?: P): RollItemsAtOnce<P, M, L> {
+    const mutator = this.mutator(move.itemType)
+    const rotations: Record<number, any> = {}
+    for (const index of move.indexes) {
+      const { rotation } = this.hideItem(move.itemType, mutator.getItemAfterRollAtOnce(move, index), player).location
+      if (rotation !== undefined) rotations[index] = rotation
+    }
+    return { ...move, rotations }
   }
 
   private getMoveItemRevealedPath(move: MoveItem<P, M, L>, player?: P): string[] {
@@ -264,7 +279,7 @@ export abstract class HiddenMaterialRules<P extends number = number, M extends n
       }
     }
 
-    if (this.client && isMoveItemsAtOnce(move) && this.hidingStrategies[move.itemType]) {
+    if (this.client && (isMoveItemsAtOnce(move) || isRollItemsAtOnce(move)) && this.hidingStrategies[move.itemType]) {
       for (const index of move.indexes) {
         const item = this.material(move.itemType).getItem(index)
         if (item) {

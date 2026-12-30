@@ -22,6 +22,7 @@ import {
   isEndGame,
   isEndPlayerTurn,
   isRoll,
+  isRollItemsAtOnce,
   isSelectItem,
   isShuffle,
   isStartPlayerTurn,
@@ -38,6 +39,7 @@ import {
   MaterialMoveView,
   MoveKind,
   RollItem,
+  RollItemsAtOnce,
   RuleMove,
   RuleMoveType
 } from './moves'
@@ -235,12 +237,14 @@ export abstract class MaterialRules<Player extends number = number, MaterialType
       return { ...move, newIndexes: shuffle(move.indexes) }
     } else if (isRoll(move)) {
       return { ...move, location: { ...move.location, rotation: this.roll(move) } }
+    } else if (isRollItemsAtOnce(move)) {
+      return { ...move, rotations: this.rollAtOnce(move) }
     }
     return move
   }
 
   /**
-   * When a RollItem move is create, it has to be randomized on the server side before it is saved and shared.
+   * When a RollItem or a RollItemsAtOnce move is created, it has to be randomized on the server side before it is saved and shared.
    * This function provides the random value. By default, it returns a value between 0 and 5 assuming a 6 sided dice is rolled.
    * If you need to flip a coin or roll non-cubic dice, you need to override this function.
    *
@@ -249,6 +253,15 @@ export abstract class MaterialRules<Player extends number = number, MaterialType
    */
   roll(_move: RollItem<Player, MaterialType, LocationType>) {
     return randomInt(6)
+  }
+
+  /** Each item is rolled as if it was alone, so that a game only has {@link roll} to override */
+  private rollAtOnce({ kind, itemType, indexes, location }: RollItemsAtOnce<Player, MaterialType, LocationType>): Record<number, any> {
+    return Object.fromEntries(indexes.map((itemIndex) => {
+      const itemLocation = location.type === undefined ? { ...this.material(itemType).getItem(itemIndex).location, ...location } : location
+      const move = { kind, type: ItemMoveType.Roll, itemType, itemIndex, location: itemLocation } as RollItem<Player, MaterialType, LocationType>
+      return [itemIndex, this.roll(move)]
+    }))
   }
 
   /**
@@ -557,7 +570,7 @@ export abstract class MaterialRules<Player extends number = number, MaterialType
    * @returns true if the move blocks the undo
    */
   protected moveBlocksUndo(move: MaterialMove<Player, MaterialType, LocationType, RuleId, View>, player?: Player): boolean {
-    return this.moveActivatesPlayer(move, player) || isRoll(move) || isChronometerMove(move)
+    return this.moveActivatesPlayer(move, player) || isRoll(move) || isRollItemsAtOnce(move) || isChronometerMove(move)
   }
 
   private moveActivatesPlayer(move: MaterialMove<Player, MaterialType, LocationType, RuleId>, player?: Player): boolean {
@@ -627,7 +640,7 @@ export abstract class MaterialRules<Player extends number = number, MaterialType
   isUnpredictableMove(move: MaterialMove<Player, MaterialType, LocationType, RuleId>, _player: Player): boolean {
     if (isTimeUp(move)) return true
     if (this.game.rule?.interleaving && move.kind === MoveKind.RulesMove && move.type !== RuleMoveType.EndPlayerTurn) return true
-    return isRoll(move)
+    return isRoll(move) || isRollItemsAtOnce(move)
   }
 
   /**
@@ -741,6 +754,7 @@ function getItemMoveIndexes(move: ItemMove): number[] {
       return [move.itemIndex]
     case ItemMoveType.MoveAtOnce:
     case ItemMoveType.DeleteAtOnce:
+    case ItemMoveType.RollAtOnce:
     case ItemMoveType.Shuffle:
       return move.indexes
     default:

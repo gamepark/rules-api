@@ -10,6 +10,7 @@ import {
   MoveItem,
   MoveItemsAtOnce,
   RollItem,
+  RollItemsAtOnce,
   SelectItem,
   Shuffle,
   ShuffleRandomized
@@ -76,6 +77,11 @@ export class MaterialMutator<P extends number = number, M extends number = numbe
         break
       case ItemMoveType.Roll:
         this.roll(move)
+        break
+      case ItemMoveType.RollAtOnce:
+        for (const index of move.indexes) {
+          this.moveItem(this.items[index], this.getItemAfterRollAtOnce(move, index), index)
+        }
         break
       case ItemMoveType.Delete:
         this.delete(move)
@@ -322,6 +328,21 @@ export class MaterialMutator<P extends number = number, M extends number = numbe
     const item: MaterialItem<P, L> = JSON.parse(JSON.stringify(this.getItemWithLocation(move.location, index)))
     if (move.reveal && move.reveal[index]) {
       merge(item, move.reveal[index])
+    }
+    return item
+  }
+
+  /**
+   * Provides the state of an item after it is rolled with others
+   * @param move The move that is going to happen
+   * @param index Index of the item to consider
+   * @return {MaterialItem} state of the item after the move is executed. It has no rotation when the result is not known.
+   */
+  getItemAfterRollAtOnce(move: RollItemsAtOnce<P, M, L>, index: number): MaterialItem<P, L> {
+    const item: MaterialItem<P, L> = JSON.parse(JSON.stringify(this.getItemWithLocation(move.location, index)))
+    delete item.location.rotation
+    if (move.rotations && index in move.rotations) {
+      item.location.rotation = move.rotations[index]
     }
     return item
   }

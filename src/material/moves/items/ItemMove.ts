@@ -6,6 +6,7 @@ import { DeleteItemsAtOnce } from './DeleteItemsAtOnce'
 import { MoveItemsAtOnce } from './MoveItemsAtOnce'
 import { MoveItem } from './MoveItem'
 import { RollItem } from './RollItem'
+import { RollItemsAtOnce } from './RollItemsAtOnce'
 import { SelectItem } from './SelectItem'
 import { Shuffle, ShuffleRandomized } from './Shuffle'
 
@@ -21,6 +22,7 @@ export type ItemMove<Player extends number = number, MaterialType extends number
   | MoveItemsAtOnce<Player, MaterialType, LocationType>
   | Shuffle<MaterialType>
   | RollItem<Player, MaterialType, LocationType>
+  | RollItemsAtOnce<Player, MaterialType, LocationType>
   | SelectItem<MaterialType>
 
 /**

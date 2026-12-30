@@ -282,6 +282,13 @@ describe('Material / MaterialBase', () => {
       expect(material().index(0).rollItem({ type: L.Board })).toMatchObject({ location: { type: L.Board } })
     })
 
+    it('should build one RollItemsAtOnce move for all the items', () => {
+      expect(material().rollItemsAtOnce()).toEqual({
+        kind: MoveKind.ItemMove, type: ItemMoveType.RollAtOnce, itemType: M.Card, indexes: [0, 1, 2], location: {}
+      })
+      expect(material().index(2).rollItemsAtOnce({ type: L.Hand })).toMatchObject({ indexes: [2], location: { type: L.Hand } })
+    })
+
     it('should throw when rolling from an empty material', () => {
       expect(() => material([]).rollItem()).toThrow(/does not exist/)
     })
