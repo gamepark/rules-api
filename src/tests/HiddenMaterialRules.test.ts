@@ -15,6 +15,7 @@ import {
   MoveKind,
   SecretMaterialRules
 } from '../material'
+import { playActionWithViews } from '../utils'
 
 enum M { Card = 1, Token = 2 }
 
@@ -319,6 +320,27 @@ describe('SecretMaterialRules', () => {
       const viewForOther: any = rules.getPlayerMoveView(moveCard(0, { type: L.Hand, player: 2 }) as any, 1)
       expect(viewForOwner.reveal).toEqual({ id: 5 })
       expect(viewForOther.reveal).toBeUndefined()
+    })
+
+    it('should never send the cards drawn at once by a player to the others', () => {
+      const rules = new SecretRules(game({ [M.Card]: [{ location: { type: L.Deck }, id: 5 }, { location: { type: L.Deck }, id: 6 }] }))
+      const draw: Move = {
+        kind: MoveKind.ItemMove, type: ItemMoveType.MoveAtOnce, itemType: M.Card, indexes: [0, 1], location: { type: L.Hand, player: 1 }
+      }
+      const { action, views } = playActionWithViews(rules, draw, 1, [1, 2])
+      const getReveal = (recipient?: number) => (views.find((view) => view.recipient === recipient)!.action.move as any).reveal
+      expect(getReveal(1)).toEqual({ 0: { id: 5 }, 1: { id: 6 } })
+      expect(getReveal(2)).toEqual({})
+      expect(getReveal()).toEqual({})
+      expect((action.move as any).reveal).toEqual({}) // the saved move is only flagged
+    })
+
+    it('should not send what a move at once saved with its revealed cards contains', () => {
+      const rules = new SecretRules(game({ [M.Card]: [{ location: { type: L.Deck }, id: 5 }] }))
+      const saved = {
+        kind: MoveKind.ItemMove, type: ItemMoveType.MoveAtOnce, itemType: M.Card, indexes: [0], location: { type: L.Hand, player: 1 }, reveal: { 0: { id: 5 } }
+      } as Move
+      expect((rules.getPlayerMoveView(saved, 2) as any).reveal).toEqual({})
     })
 
     it('should only send the result of the dice to the players who can see it', () => {
