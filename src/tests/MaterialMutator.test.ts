@@ -155,6 +155,31 @@ describe('MaterialMutator (non-simultaneous)', () => {
     })
   })
 
+  describe('rollAtOnce', () => {
+    const rollAtOnce = (indexes: number[], location: Partial<Item['location']>, rotations?: Record<number, any>) =>
+      ({ kind: MoveKind.ItemMove as const, type: ItemMoveType.RollAtOnce as const, itemType: M.Card, indexes, location, rotations })
+
+    it('should give each item its own rotation, where it is', () => {
+      const items: Item[] = [{ location: { type: L.Hand, x: 0, rotation: 1 } }, { location: { type: L.Hand, x: 1 } }, { location: { type: L.Hand, x: 2, rotation: 3 } }]
+      mutator(items).applyMove(rollAtOnce([0, 1], {}, { 0: 5, 1: 0 }))
+      expect(items.map(({ location }) => location)).toEqual([
+        { type: L.Hand, x: 0, rotation: 5 }, { type: L.Hand, x: 1, rotation: 0 }, { type: L.Hand, x: 2, rotation: 3 }
+      ])
+    })
+
+    it('should move the items and apply the location strategy', () => {
+      const items: Item[] = [{ location: { type: L.Hand, x: 0 } }, { location: { type: L.Hand, x: 1 } }]
+      mutator(items, true, { [L.Board]: new PositiveSequenceStrategy() }).applyMove(rollAtOnce([0, 1], { type: L.Board }, { 0: 2, 1: 4 }))
+      expect(items.map(({ location }) => location)).toEqual([{ type: L.Board, x: 0, rotation: 2 }, { type: L.Board, x: 1, rotation: 4 }])
+    })
+
+    it('should forget the previous rotation when the result is not known', () => {
+      const items: Item[] = [{ location: { type: L.Hand, rotation: 1 } }]
+      mutator(items).applyMove(rollAtOnce([0], {}, {}))
+      expect(items[0].location).toEqual({ type: L.Hand })
+    })
+  })
+
   describe('roll', () => {
     it('should move the item to the new location, keeping its other properties', () => {
       const items: Item[] = [{ location: { type: L.Board }, id: 3 }]

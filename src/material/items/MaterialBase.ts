@@ -12,6 +12,7 @@ import {
   MoveItemsAtOnce,
   MoveKind,
   RollItem,
+  RollItemsAtOnce,
   SelectItem,
   Shuffle
 } from '../moves'
@@ -618,5 +619,22 @@ export abstract class MaterialBase<P extends number = number, M extends number =
         location
       })
     }))
+  }
+
+  /**
+   * Prepare one move that will roll all the items in this material instance together. See {@link RollItemsAtOnce}.
+   *
+   * @param {Location} location The new location of the items. It can only be the same for every item. By default, each item keeps its own location.
+   * @returns {RollItemsAtOnce} the move that rolls the items when executed
+   */
+  rollItemsAtOnce(location: Partial<Location<P, L>> = {}): RollItemsAtOnce<P, M, L> {
+    const move: RollItemsAtOnce<P, M, L> = {
+      kind: MoveKind.ItemMove,
+      type: ItemMoveType.RollAtOnce,
+      itemType: this.type,
+      indexes: this.entries.map(([index]) => index),
+      location
+    }
+    return this.process([move])[0]
   }
 }

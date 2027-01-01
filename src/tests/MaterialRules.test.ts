@@ -93,6 +93,10 @@ const rollCard = (itemIndex: number) => ({
   kind: MoveKind.ItemMove as const, type: ItemMoveType.Roll as const, itemType: M.Card, itemIndex, location: { type: L.Board }
 })
 
+const rollCards = (...indexes: number[]) => ({
+  kind: MoveKind.ItemMove as const, type: ItemMoveType.RollAtOnce as const, itemType: M.Card, indexes, location: {}
+})
+
 describe('MaterialRules', () => {
 
   describe('material & players accessors', () => {
@@ -194,6 +198,18 @@ describe('MaterialRules', () => {
       const randomized: any = rules.randomize(rollCard(0))
       expect(randomized.location.rotation).toBeGreaterThanOrEqual(0)
       expect(randomized.location.rotation).toBeLessThanOrEqual(5)
+    })
+
+    it('should roll each item of a roll at once move with the roll function', () => {
+      class LoadedDice extends TestRules {
+        roll(move: any) { return move.itemIndex * 10 + move.location.x }
+      }
+      const items = [0, 1, 2].map((x) => ({ location: { type: L.Board, x } }))
+      const rules = new LoadedDice(makeGame({ id: R.Turn }, { [M.Card]: items }))
+      const randomized: any = rules.randomize(rollCards(0, 2))
+      expect(randomized).toEqual({ ...rollCards(0, 2), rotations: { 0: 0, 2: 22 } })
+      rules.play(randomized)
+      expect(rules.material(M.Card).getItems().map((item) => item.location.rotation)).toEqual([0, undefined, 22])
     })
 
     it('should leave other moves unchanged', () => {
@@ -518,6 +534,7 @@ describe('MaterialRules', () => {
 
     it('should block undo when the action rolled a dice', () => {
       expect(new TestRules(makeGame()).canUndo(action({ move: rollCard(0) as any }), [])).toBe(false)
+      expect(new TestRules(makeGame()).canUndo(action({ move: rollCards(0, 1) as any }), [])).toBe(false)
     })
 
     it('should block undo when a consequence activated another player', () => {
@@ -555,6 +572,7 @@ describe('MaterialRules', () => {
     it('should be true for roll moves', () => {
       const rules = new TestRules(makeGame({ id: R.Turn }))
       expect(rules.isUnpredictableMove(rollCard(0) as any, 1)).toBe(true)
+      expect(rules.isUnpredictableMove(rollCards(0, 1) as any, 1)).toBe(true)
     })
 
     it('should be false for a plain item move', () => {

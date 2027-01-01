@@ -320,5 +320,22 @@ describe('SecretMaterialRules', () => {
       expect(viewForOwner.reveal).toEqual({ id: 5 })
       expect(viewForOther.reveal).toBeUndefined()
     })
+
+    it('should only send the result of the dice to the players who can see it', () => {
+      class DiceRules extends SecretRules {
+        hidingStrategies = { [M.Card]: { [L.Hand]: (item: MaterialItem<number, L>, player?: number) => item.location.player === player ? [] : ['location.rotation'] } } as any
+      }
+      const items = () => ({ [M.Card]: [1, 2].map((player) => ({ location: { type: L.Hand, player, rotation: 0 } })) })
+      const move: any = { kind: MoveKind.ItemMove, type: ItemMoveType.RollAtOnce, itemType: M.Card, indexes: [0, 1], location: {}, rotations: { 0: 3, 1: 5 } }
+      const server = new DiceRules(game(items()))
+      expect(server.getPlayerMoveView(move, 1)).toEqual({ ...move, rotations: { 0: 3 } })
+      expect(server.getPlayerMoveView(move, 2)).toEqual({ ...move, rotations: { 1: 5 } })
+      expect(server.getMoveView(move)).toEqual({ ...move, rotations: {} })
+
+      const client = new DiceRules(game(items()), { player: 1 })
+      client.play(server.getPlayerMoveView(move, 1))
+      server.play(move)
+      expect(client.game.items).toEqual(server.getPlayerView(1).items)
+    })
   })
 })
