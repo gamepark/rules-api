@@ -196,6 +196,8 @@ export abstract class HiddenMaterialRules<P extends number = number, M extends n
 
   private getMoveAtOnceView(move: MoveItemsAtOnce<P, M, L>, player?: P): MoveItemsAtOnce<P, M, L> {
     const moveView: MoveItemsAtOnce<P, M, L> = { ...move }
+    // Always a new object: the one of the move is shared by the views of all the players, and must not carry what one of them sees
+    if (move.reveal) moveView.reveal = {}
     for (const index of move.indexes) {
       const revealedPaths = this.getMoveAtOnceRevealedPath(move, index, player)
       if (!revealedPaths.length) continue
